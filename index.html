@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sixshot Ultimate — 3D Aim Training</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <div id="viewport"></div>
+
+    <div id="hud" class="hidden">
+      <div class="hud-bar">
+        <div class="hud-chip">
+          <span class="stat-label">POINTS</span>
+          <span id="score" class="stat-value">0</span>
+        </div>
+        <div class="hud-chip">
+          <span class="stat-label">TIME</span>
+          <span id="timer" class="stat-value timer">01:00</span>
+        </div>
+        <div class="hud-chip">
+          <span class="stat-label">ACCURACY</span>
+          <span id="accuracy" class="stat-value">100%</span>
+        </div>
+      </div>
+      <div class="hud-sub">
+        <span>KILLS <b id="kills">0</b></span>
+        <span>AVG <b id="avg-ms">—</b> ms</span>
+      </div>
+    </div>
+
+    <div id="crosshair" class="style-cross hidden" aria-hidden="true">
+      <span class="ch-dot"></span>
+      <svg class="ch-svg" width="0" height="0" overflow="visible" shape-rendering="crispEdges">
+        <rect class="ch-arm ch-top" />
+        <rect class="ch-arm ch-bottom" />
+        <rect class="ch-arm ch-left" />
+        <rect class="ch-arm ch-right" />
+      </svg>
+    </div>
+
+    <!-- Shared: sens + crosshair (moved between menu / pause) -->
+    <div id="settings-block" class="settings" hidden>
+      <label>
+        <span>灵敏度</span>
+        <input id="sensitivity" type="range" min="0.1" max="3" step="0.01" value="1" />
+        <span id="sens-value" class="range-value">1.00</span>
+      </label>
+      <p class="setting-note">Valorant 规则（yaw 0.07）· 默认 1.00</p>
+
+      <div class="settings-divider">准星</div>
+      <div class="ch-preview-wrap">
+        <div id="ch-preview" class="style-cross" aria-hidden="true">
+          <span class="ch-dot"></span>
+          <svg class="ch-svg" width="0" height="0" overflow="visible" shape-rendering="crispEdges">
+            <rect class="ch-arm ch-top" />
+            <rect class="ch-arm ch-bottom" />
+            <rect class="ch-arm ch-left" />
+            <rect class="ch-arm ch-right" />
+          </svg>
+        </div>
+      </div>
+      <label>
+        <span>样式</span>
+        <select id="crosshair-style">
+          <option value="dot">点</option>
+          <option value="cross" selected>十字</option>
+        </select>
+      </label>
+      <label id="crosshair-size-row" class="hidden">
+        <span>点大小</span>
+        <input id="crosshair-size" type="range" min="1" max="10" step="1" value="2" />
+        <span id="crosshair-size-value" class="range-value">2</span>
+      </label>
+      <label id="crosshair-gap-row">
+        <span>中心距</span>
+        <input id="crosshair-gap" type="range" min="0" max="20" step="1" value="0" />
+        <span id="crosshair-gap-value" class="range-value">0</span>
+      </label>
+      <label id="crosshair-len-row">
+        <span>线长</span>
+        <input id="crosshair-len" type="range" min="2" max="24" step="1" value="3" />
+        <span id="crosshair-len-value" class="range-value">3</span>
+      </label>
+      <label id="crosshair-thick-row">
+        <span>线宽</span>
+        <input id="crosshair-thick" type="range" min="1" max="8" step="1" value="2" />
+        <span id="crosshair-thick-value" class="range-value">2</span>
+      </label>
+      <label>
+        <span>颜色</span>
+        <input id="crosshair-color" type="color" value="#ffffff" />
+        <span class="range-value muted">RGB</span>
+      </label>
+    </div>
+
+    <section id="menu" class="panel">
+      <div class="panel-inner">
+        <p class="brand">AIMTRAINING</p>
+        <h1>SIXSHOT<br /><span>ULTIMATE</span></h1>
+        <p class="tagline">Valorant 灵敏度 · 鬼魅手枪 · 可调准星</p>
+
+        <div class="settings">
+          <label>
+            <span>时长</span>
+            <select id="duration">
+              <option value="30">30 秒</option>
+              <option value="60" selected>60 秒</option>
+              <option value="90">90 秒</option>
+              <option value="120">120 秒</option>
+            </select>
+          </label>
+          <label>
+            <span>靶子大小</span>
+            <select id="target-size">
+              <option value="small" selected>小（Ultimate）</option>
+              <option value="medium">中</option>
+              <option value="large">大</option>
+            </select>
+          </label>
+        </div>
+        <div id="menu-settings-slot"></div>
+
+        <button id="btn-start" class="btn primary">开始训练</button>
+        <p class="hint">点击锁定鼠标 · 左键射击 · ESC 调灵敏度/准星 · R 重开</p>
+      </div>
+    </section>
+
+    <section id="pause" class="panel hidden">
+      <div class="panel-inner">
+        <p class="brand">PAUSED</p>
+        <h2>设置</h2>
+        <p class="tagline">可直接调灵敏度与准星，无需回菜单</p>
+        <div id="pause-settings-slot"></div>
+        <button id="btn-resume" class="btn primary">继续训练</button>
+        <button id="btn-quit" class="btn ghost">返回菜单</button>
+      </div>
+    </section>
+
+    <section id="results" class="panel hidden">
+      <div class="panel-inner results-inner">
+        <p class="brand">SESSION COMPLETE</p>
+        <h2>训练结束</h2>
+        <div class="results-grid">
+          <div class="result-card">
+            <span class="result-label">得分</span>
+            <span id="r-score" class="result-value">0</span>
+          </div>
+          <div class="result-card">
+            <span class="result-label">击杀</span>
+            <span id="r-kills" class="result-value">0</span>
+          </div>
+          <div class="result-card">
+            <span class="result-label">精准度</span>
+            <span id="r-accuracy" class="result-value">0%</span>
+          </div>
+          <div class="result-card">
+            <span class="result-label">平均反应</span>
+            <span id="r-avg" class="result-value">—</span>
+          </div>
+          <div class="result-card">
+            <span class="result-label">最快击杀</span>
+            <span id="r-best" class="result-value">—</span>
+          </div>
+          <div class="result-card">
+            <span class="result-label">失误</span>
+            <span id="r-misses" class="result-value">0</span>
+          </div>
+        </div>
+
+        <div class="chart-block">
+          <div class="chart-legend">
+            <span class="leg-score">得分（每轮）</span>
+            <span class="leg-acc">命中率 %（每轮）</span>
+          </div>
+          <canvas id="results-chart" width="640" height="220"></canvas>
+        </div>
+
+        <div class="result-actions">
+          <button id="btn-retry" class="btn primary">再来一局</button>
+          <button id="btn-menu" class="btn ghost">返回菜单</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script type="module" src="js/game.js"></script>
+</body>
+</html>
